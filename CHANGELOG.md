@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-09
+
+### Added
+
+- Recall 考卷新增纯 YAML 1.2 编译期静态展开操作符 `$include`：支持对象位置浅覆盖（`{ ...inc1, ...inc2, ...self }`，本层手写键永远优先）、数组位置原位摊平或单元素插入、值位置按白名单扩展名（`.yaml`/`.yml`/`.json`/`.md`/`.txt`）自动单跳/递归载入；不占用 `format`/`trim` 等普通业务键名，也不引入自定义 YAML Tag 或隐式深合并。
+- 新增跨文件 AST 脱敏溯源与编译期安全防线：子文件语法错、重复键与 Schema 错误精确定位到对应子文件 `file:line:column` 且绝不回显源内容或绝对路径；入口与全部 `$include` 文件统一 `O_NOFOLLOW` 单句柄限长读取（1 MiB、严格 UTF-8、禁 NUL）、词法 + `realpath` 沙箱、防环/深度 16/累计 512 次上限、强制 YAML 1.2 core schema 并拦阻扩展 Tag 与非标量/空键重复；禁止注册 `$` 开头自定义判据。
+- 新增模块化 `$include` 可运行合成考卷 `integrations/itrepos/recall-include/`、默认零 token 配置回归及精确 `ittest:token:recall-include` 入口，并已完成正反成对 `repeat=2` 真实 token 严格验收。
+
+### Changed
+
+- 沉淀仓库根目录 `CONTRIBUTING.md`（提交格式、脱敏规则与提交前门禁），并将 `INSTALLATION.md` 与 `PUBLISHING.md` 对齐迁移至仓库根目录，同步更新全仓文档与 Release 正文生成脚本链接。
+
 ## 0.15.0 - 2026-11-13
 
 ### Added
