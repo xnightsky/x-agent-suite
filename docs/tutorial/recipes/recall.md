@@ -50,7 +50,7 @@ cases:
           text-contains: [second]
 ```
 
-全局 `context.plan` 默认作用于全部 case；case context 可整块覆盖，`plan: none` 清空，`files` 与 `plan` 互斥。不得跨 YAML 引用 plans，也没有执行级 ProvisionPlan。
+全局 `context.plan` 默认作用于全部 case；case context 可整块覆盖，`plan: none` 清空，`files` 与 `plan` 互斥。跨 YAML 复用需显式经 `$include` 编译期展开，未声明或未展开的跨文件 plan 引用会在执行前失败，也没有执行级 ProvisionPlan。
 
 ## 逐轮断言与位置归因
 
@@ -318,3 +318,21 @@ pnpm exec tsx --test scripts/tests/recall-first-of-config.test.ts
 ```
 
 这些回归使用临时配置、fake Driver/裁定与真实公开装配，经官方 CLI 核对贡献、调用顺序、报告和清理，不产生 token。真实模型验收必须另行授权，不能用 skip 或 fake 回归替代。
+
+## 模块化拆块与长文本外置：`$include`
+
+当单份 `.recall.yaml` 增长到数百上千行时，可用编译期 `$include` 按位置拆分并外置内容（建议把额外文件放在兄弟目录 `.recall/` 的子目录中，如 `.recall/shared/`、`.recall/cases/`、`.recall/prompts/`，天然避开默认第一层发现，目录名不强制）：
+
+```yaml
+version: 1
+id: modular-suite
+$include: ./.recall/shared/base.yaml # 对象位置：同层浅覆盖 { ...inc, ...self }
+cases:
+  - $include: ./.recall/cases/pass-cases.yaml # 数组位置：原位摊平拼接或单对象插入
+```
+
+在 `send`、`rubric`、`instructions` 与 `vars.<name>` 中可用 `{ $include: ../prompts/task.md }` 或 `{ $include: ../fixtures/data.json }` 按扩展名外置纯文本（自动裁剪首尾空白）与静态 JSON 数据。所有 `$include` 路径相对声明它的 YAML 文件目录解析并锁在 `--root-dir` 内，而 `resources[].source` 维持相对 `--root-dir`。完整规则见 [Recall 考卷模块化：$include](../../spec/recall/recall-modularization.md)，可运行示例见 [recall-include 场景](../../../integrations/itrepos/recall-include/README.md)，零 token 配置回归：
+
+```sh
+pnpm exec tsx --test scripts/tests/recall-include-config.test.ts
+```

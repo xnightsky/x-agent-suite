@@ -1,0 +1,6 @@
+plans:
+  with-note:
+    resources:
+      - $include: ./core-resources.yaml
+context:
+  plan: with-note

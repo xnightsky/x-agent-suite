@@ -26,3 +26,4 @@ tags: [index, research]
 | [recall-assertion-dsl-design.md](./recall-assertion-dsl-design.md)             | Recall 断言 DSL 的 KV、直接计分、固定全通过与范围收缩              |
 | [recall-effect-scoring-policy.md](./recall-effect-scoring-policy.md)           | 逐项可选 score、机械接入边界与独立分数放行需求的一手调研           |
 | [test-runner-streaming-verbosity.md](./test-runner-streaming-verbosity.md)     | pytest、Vitest、Jest 的流式生命周期输出、verbosity 与内容捕获边界  |
+| [recall-yaml-modularization.md](./recall-yaml-modularization.md)               | Recall YAML 分块与跨文件引用：YAML 标准与 Agent 评测框架两维调研   |

@@ -1,6 +1,7 @@
 /**
  * @module @x-agent-suite/recall/assertion-dsl
  * turn/case 断言 DSL 与内部 Judge rubric 展开；作者分值不进入 Judge 裁定输入。
+ * 不变量：机械判据声明原样透传；组合断言裸错误统一包装为 RecallSchemaError 以保留跨文件 AST 溯源。
  */
 import {
   COMPOSITION_KINDS,
@@ -14,11 +15,14 @@ import {
   type AssertionScoreConfig,
 } from "@x-agent-suite/assertions";
 import {
-  assertKnownFields,
+  assertFields,
   isNonEmptyString,
   isPositiveInteger,
   isRecord,
-  requiredString,
+  parseRequiredString,
+  RecallSchemaError,
+  schemaError,
+  type RecallSchemaSource,
 } from "./validation.ts";
 
 /** Recall 作者分值声明；通用形状与校验归 @x-agent-suite/assertions。 */
@@ -26,15 +30,21 @@ export type RecallAssertionScore = AssertionScoreConfig;
 
 /** 一个 AI rubric 的作者声明。 */
 export interface RecallJudgeRubricDefinition {
+  /** 评判准则文本。 */
   readonly rubric: string;
+  /** 可选作者分值配置（不进入 Judge 提示词）。 */
   readonly score?: RecallAssertionScore;
 }
 
 /** turn/case 内置 Judge 配置；简写与完整形态统一归一为 rubrics + 执行参数。 */
 export interface RecallJudgeDefinition {
+  /** 命名 rubric 映射表。 */
   readonly rubrics: Readonly<Record<string, RecallJudgeRubricDefinition>>;
+  /** 单次 Judge 调用超时（毫秒）。 */
   readonly timeoutMs?: number;
+  /** Judge 调用失败最大重试次数。 */
   readonly maxRetries?: number;
+  /** 可选附加评判说明。 */
   readonly instructions?: string;
 }
 
@@ -48,93 +58,87 @@ export type RecallCaseExpectDefinition = Record<string, unknown> & {
 
 /** case expect 编译结果：Runner 输入与 Recall 私有 Judge 元数据。 */
 export interface CompiledRecallCaseExpect {
+  /** 供 Runner 调度的断言块（含内部 Judge 与组合私有键）。 */
   readonly expect?: ExpectBlock;
+  /** 供 Recall 装配 Judge 判据使用的私有元数据。 */
   readonly judge?: RecallJudgeDefinition;
 }
 
-function schemaError(filePath: string, message: string): Error {
-  return new Error("Recall 考卷无效：" + message + "（" + filePath + "）");
-}
-function assertFields(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  filePath: string,
-  at: string,
-): void {
-  try {
-    assertKnownFields(value, allowed, at);
-  } catch (cause) {
-    throw schemaError(filePath, (cause as Error).message);
-  }
-}
-
-function parseScore(value: unknown, filePath: string, at: string) {
+function parseScore(value: unknown, source: RecallSchemaSource, at: string) {
   if (value === undefined) return undefined;
   try {
     return parseAssertionScore(value, at);
   } catch (cause) {
-    throw schemaError(filePath, (cause as Error).message);
+    throw schemaError(source, (cause as Error).message, at, cause);
   }
 }
 
 function parseRubric(
   value: unknown,
-  filePath: string,
+  source: RecallSchemaSource,
   at: string,
 ): RecallJudgeRubricDefinition {
-  if (!isRecord(value)) throw schemaError(filePath, at + " 必须是对象");
-  assertFields(value, ["rubric", "score"], filePath, at);
-  const score = parseScore(value.score, filePath, at + ".score");
+  if (!isRecord(value)) throw schemaError(source, at + " 必须是对象", at);
+  assertFields(value, ["rubric", "score"], source, at);
+  const score = parseScore(value.score, source, at + ".score");
   return {
-    rubric: requiredString(value.rubric, at + ".rubric"),
+    rubric: parseRequiredString(value.rubric, source, at + ".rubric"),
     ...(score ? { score } : {}),
   };
 }
 
 function parseRubrics(
   value: unknown,
-  filePath: string,
+  source: RecallSchemaSource,
   at: string,
 ): Readonly<Record<string, RecallJudgeRubricDefinition>> {
-  if (!isRecord(value)) throw schemaError(filePath, at + " 必须是对象");
+  if (!isRecord(value)) throw schemaError(source, at + " 必须是对象", at);
   const rubrics: [string, RecallJudgeRubricDefinition][] = [];
   for (const [name, rubric] of Object.entries(value)) {
     if (!isNonEmptyString(name) || name.includes(".")) {
-      throw schemaError(filePath, at + " rubric 名必须非空且不含点号");
+      throw schemaError(source, at + " rubric 名必须非空且不含点号", at);
     }
-    rubrics.push([name, parseRubric(rubric, filePath, at + "." + name)]);
+    rubrics.push([name, parseRubric(rubric, source, at + "." + name)]);
   }
   if (rubrics.length === 0) {
-    throw schemaError(filePath, at + " 至少声明一项 rubric");
+    throw schemaError(source, at + " 至少声明一项 rubric", at);
   }
   return Object.fromEntries(rubrics);
 }
 
 function parseJudge(
   value: unknown,
-  filePath: string,
+  source: RecallSchemaSource,
   at: string,
 ): RecallJudgeDefinition {
-  if (!isRecord(value)) throw schemaError(filePath, at + " 必须是对象");
+  if (!isRecord(value)) throw schemaError(source, at + " 必须是对象", at);
   const reserved = ["rubrics", "timeoutMs", "maxRetries", "instructions"];
   const full = reserved.some((key) => Object.hasOwn(value, key));
-  if (!full) return { rubrics: parseRubrics(value, filePath, at) };
-  assertFields(value, reserved, filePath, at);
+  if (!full) return { rubrics: parseRubrics(value, source, at) };
+  assertFields(value, reserved, source, at);
   if (value.timeoutMs !== undefined && !isPositiveInteger(value.timeoutMs)) {
-    throw schemaError(filePath, at + ".timeoutMs 必须是正整数");
+    throw schemaError(
+      source,
+      at + ".timeoutMs 必须是正整数",
+      at + ".timeoutMs",
+    );
   }
   if (
     value.maxRetries !== undefined &&
     (!Number.isInteger(value.maxRetries) || (value.maxRetries as number) < 0)
   ) {
-    throw schemaError(filePath, at + ".maxRetries 必须是非负整数");
+    throw schemaError(
+      source,
+      at + ".maxRetries 必须是非负整数",
+      at + ".maxRetries",
+    );
   }
   const instructions =
     value.instructions === undefined
       ? undefined
-      : requiredString(value.instructions, at + ".instructions");
+      : parseRequiredString(value.instructions, source, at + ".instructions");
   return {
-    rubrics: parseRubrics(value.rubrics, filePath, at + ".rubrics"),
+    rubrics: parseRubrics(value.rubrics, source, at + ".rubrics"),
     ...(value.timeoutMs !== undefined
       ? { timeoutMs: value.timeoutMs as number }
       : {}),
@@ -145,54 +149,76 @@ function parseJudge(
   };
 }
 
+function parseCompositions(
+  value: Record<string, unknown>,
+  source: RecallSchemaSource,
+  at: string,
+): Record<string, RecallCompositionDefinition> {
+  return Object.fromEntries(
+    COMPOSITION_KINDS.flatMap((kind) => {
+      if (value[kind] === undefined) return [];
+      const compAt = at + "." + kind;
+      try {
+        const parsed = parseRecallComposition(
+          kind,
+          value[kind],
+          (input, path, explicitScore) => {
+            const child = parseRecallCaseExpect(input, source, path, {
+              explicitScore,
+            });
+            if (!child) {
+              throw schemaError(source, path + " 必须是非空 expect", path);
+            }
+            return child;
+          },
+          compAt,
+        );
+        return [[kind, parsed]];
+      } catch (cause) {
+        if (cause instanceof RecallSchemaError) throw cause;
+        throw schemaError(source, (cause as Error).message, compAt, cause);
+      }
+    }),
+  );
+}
+
 /** 解析 turn/case expect；机械判据声明不包装、不改写。 */
 export function parseRecallCaseExpect(
   value: unknown,
-  filePath: string,
+  source: RecallSchemaSource,
   at: string,
   branch?: { readonly explicitScore: boolean },
 ): RecallCaseExpectDefinition | undefined {
   if (value === undefined) return undefined;
-  if (!isRecord(value)) throw schemaError(filePath, at + " 必须是对象");
+  if (!isRecord(value)) throw schemaError(source, at + " 必须是对象", at);
   if (Object.hasOwn(value, "decision")) {
-    throw schemaError(filePath, at + ".decision 不属于一期 Recall DSL");
+    throw schemaError(
+      source,
+      at + ".decision 不属于一期 Recall DSL",
+      at + ".decision",
+    );
   }
-  if (branch && COMPOSITION_KINDS.some((kind) => Object.hasOwn(value, kind)))
-    throw schemaError(filePath, at + " 不支持嵌套组合");
+  if (branch && COMPOSITION_KINDS.some((kind) => Object.hasOwn(value, kind))) {
+    throw schemaError(source, at + " 不支持嵌套组合", at);
+  }
   const judge =
     value.judge === undefined
       ? undefined
-      : parseJudge(value.judge, filePath, at + ".judge");
+      : parseJudge(value.judge, source, at + ".judge");
   if (
     branch?.explicitScore &&
     Object.values(judge?.rubrics ?? {}).some((item) => item.score !== undefined)
-  )
+  ) {
     throw schemaError(
-      filePath,
+      source,
       at + " 显式分支 score 与内部 rubric score 互斥",
+      at + ".judge",
     );
-  const compositions = Object.fromEntries(
-    COMPOSITION_KINDS.flatMap((kind) => {
-      if (value[kind] === undefined) return [];
-      const parsed = parseRecallComposition(
-        kind,
-        value[kind],
-        (input, path, explicitScore) => {
-          const child = parseRecallCaseExpect(input, filePath, path, {
-            explicitScore,
-          });
-          if (!child) throw schemaError(filePath, path + " 必须是非空 expect");
-          return child;
-        },
-        at + "." + kind,
-      );
-      return [[kind, parsed]];
-    }),
-  );
+  }
   return {
     ...value,
     ...(judge ? { judge } : {}),
-    ...compositions,
+    ...parseCompositions(value, source, at),
   } as RecallCaseExpectDefinition;
 }
 

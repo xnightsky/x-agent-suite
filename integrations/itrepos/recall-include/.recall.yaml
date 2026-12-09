@@ -1,0 +1,6 @@
+version: 1
+id: recall-include
+$include: ./.recall/shared/base.yaml
+cases:
+  - $include: ./.recall/cases/pass-cases.yaml
+  - $include: ./.recall/cases/fail-case.yaml

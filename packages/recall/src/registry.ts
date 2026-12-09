@@ -151,6 +151,9 @@ function validateCriteria(
       throw new Error("Recall registry.criteria 含非法项");
     if (!isNonEmptyString(criterion.name))
       throw new Error("Recall 判据 name 必须是非空字符串");
+    // 保留 $ 前缀专供编译期操作符（如 $include），在注册加载期即拦截自定义判据冲突。
+    if (criterion.name.startsWith("$"))
+      throw new Error("Recall 判据名不得以保留前缀 $ 开头：" + criterion.name);
     if (criterion.scope !== "turn" && criterion.scope !== "session")
       throw new Error("Recall 判据 scope 必须是 turn 或 session");
     const hasEvaluate = typeof criterion.evaluate === "function";

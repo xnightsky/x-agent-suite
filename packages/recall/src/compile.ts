@@ -1,16 +1,16 @@
 /**
  * @module @x-agent-suite/recall/compile
  * RecallDefinition → ScenarioSpec；编译场景 provision 并绑定静态变量上下文，不创建 Driver 或合并执行资源。
+ * 不变量：展开后 case.id 在单份考卷内唯一；判据不得占用 $ 保留前缀；scenario.file 与 metadata.recall.file 始终绑定入口考卷文件。
  */
 import {
   isReservedCompositionName,
   mechanicalEntries,
 } from "./composition-dsl.ts";
-import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { ScenarioSpec } from "@x-agent-suite/contracts";
 import {
-  parseRecallYaml,
+  loadRecallDefinition,
   type RecallContextDefinition,
   type RecallCaseDefinition,
   type RecallDefinition,
@@ -72,6 +72,10 @@ function assertRegisteredMetrics(
         "）",
     );
   };
+  // 保留 $ 前缀专供编译期操作符（如 $include），防止与自定义判据名冲突。
+  if (criteria.some((item) => item.name.startsWith("$"))) {
+    throw new Error("Recall 判据名不得以保留前缀 $ 开头");
+  }
   if (criteria.some((item) => isReservedCompositionName(item.name))) {
     throw new Error("Recall 组合保留名与注册判据冲突，请先迁移名称");
   }
@@ -82,6 +86,22 @@ function assertRegisteredMetrics(
     }
     for (const [metric] of mechanicalEntries(item.expect))
       assertRegistered("session", metric, item.id);
+  }
+}
+
+// 数组位置 $include 拼接多份 case 片段后，必须在编译期拦截重复的 Scenario ID。
+function assertUniqueCaseIds(
+  definition: RecallDefinition,
+  filePath: string,
+): void {
+  const seen = new Set<string>();
+  for (const item of definition.cases) {
+    if (seen.has(item.id)) {
+      throw new Error(
+        `Recall Scenario ID 重复：${definition.id}/${item.id}（${filePath}）`,
+      );
+    }
+    seen.add(item.id);
   }
 }
 
@@ -191,6 +211,55 @@ function createVariableContext(
   };
 }
 
+// 将单个 case 编译为 ScenarioSpec：装配 provision、断言块与弱引用静态变量上下文。
+async function compileCase(
+  definition: RecallDefinition,
+  item: RecallCaseDefinition,
+  plans: Readonly<Record<string, readonly RecallCompiledResource[]>>,
+  options: CompileRecallOptions,
+  filePath: string,
+): Promise<ScenarioSpec> {
+  const context = item.context ?? definition.context;
+  const provision = await compileProvision(context, plans, options);
+  const caseExpect = compileRecallCaseExpect(item.expect);
+  const turns = item.turns.map((turn) => ({
+    definition: turn,
+    compiled: compileRecallCaseExpect(turn.expect),
+  }));
+  const turnAssertions = turns.map(({ compiled }) => ({
+    ...(compiled.judge ? { judge: compiled.judge } : {}),
+  }));
+  const metadata = {
+    ...item.metadata,
+    recall: {
+      file: resolve(filePath),
+      fileId: definition.id,
+      caseId: item.id,
+      provision: provision.attribution,
+      ...(caseExpect.judge ? { judge: caseExpect.judge } : {}),
+      turnAssertions,
+    },
+  };
+  attachRecallVariableContext(
+    metadata,
+    createVariableContext(definition, item, context, options, filePath),
+  );
+  return {
+    id: definition.id + "/" + item.id,
+    turns: turns.map(({ definition: turnDef, compiled }) => ({
+      send: turnDef.send,
+      ...(compiled.expect ? { expect: compiled.expect } : {}),
+      ...(turnDef.timeoutMs !== undefined
+        ? { timeoutMs: turnDef.timeoutMs }
+        : {}),
+    })),
+    ...(item.timeoutMs !== undefined ? { timeoutMs: item.timeoutMs } : {}),
+    ...(caseExpect.expect ? { expect: caseExpect.expect } : {}),
+    ...(provision.value !== undefined ? { provision: provision.value } : {}),
+    metadata,
+  };
+}
+
 /**
  * 读取、校验并编译一份 Recall YAML；所有 plans 引用与资源均在返回前校验。
  *
@@ -205,54 +274,16 @@ export async function compileRecallFile(
   filePath: string,
   options: CompileRecallOptions,
 ): Promise<ScenarioSpec[]> {
-  const source = await readFile(filePath, "utf8").catch((cause: unknown) => {
-    throw new Error("无法读取 Recall 考卷：" + filePath, { cause });
-  });
-  const definition = parseRecallYaml(source, filePath);
+  const definition = await loadRecallDefinition(filePath, options.rootDir);
+  assertUniqueCaseIds(definition, filePath);
   assertRegisteredMetrics(definition, options.criteria, filePath);
   assertPlanReferences(definition, filePath);
   const plans = await loadPlans(definition, options, filePath);
   const scenarios: ScenarioSpec[] = [];
   for (const item of definition.cases) {
-    const context = item.context ?? definition.context;
-    const provision = await compileProvision(context, plans, options);
-    const caseExpect = compileRecallCaseExpect(item.expect);
-    const turns = item.turns.map((turn) => ({
-      definition: turn,
-      compiled: compileRecallCaseExpect(turn.expect),
-    }));
-    const turnAssertions = turns.map(({ compiled }) => ({
-      ...(compiled.judge ? { judge: compiled.judge } : {}),
-    }));
-    const metadata = {
-      ...item.metadata,
-      recall: {
-        file: resolve(filePath),
-        fileId: definition.id,
-        caseId: item.id,
-        provision: provision.attribution,
-        ...(caseExpect.judge ? { judge: caseExpect.judge } : {}),
-        turnAssertions,
-      },
-    };
-    attachRecallVariableContext(
-      metadata,
-      createVariableContext(definition, item, context, options, filePath),
+    scenarios.push(
+      await compileCase(definition, item, plans, options, filePath),
     );
-    scenarios.push({
-      id: definition.id + "/" + item.id,
-      turns: turns.map(({ definition, compiled }) => ({
-        send: definition.send,
-        ...(compiled.expect ? { expect: compiled.expect } : {}),
-        ...(definition.timeoutMs !== undefined
-          ? { timeoutMs: definition.timeoutMs }
-          : {}),
-      })),
-      ...(item.timeoutMs !== undefined ? { timeoutMs: item.timeoutMs } : {}),
-      ...(caseExpect.expect ? { expect: caseExpect.expect } : {}),
-      ...(provision.value !== undefined ? { provision: provision.value } : {}),
-      metadata,
-    });
   }
   return scenarios;
 }

@@ -1,0 +1,15 @@
+id: expected-fail
+timeoutMs: 60000
+context:
+  plan: none
+turns:
+  - send:
+      $include: ../prompts/fail-task.md
+    expect:
+      text-contains:
+        $include: ../fixtures/expected-markers.json
+      judge:
+        timeoutMs: 60000
+        maxRetries: 0
+        rubrics:
+          $include: ../shared/baseline-rubrics.yaml

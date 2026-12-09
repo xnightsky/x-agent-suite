@@ -29,6 +29,7 @@ tags: [spec, recall]
 ## 变量与后续设计
 
 - [Recall 变量](./recall-variables.md)：变量、动态 Provider 与两阶段解析。
+- [Recall 考卷模块化：$include](./recall-modularization.md)：单原语 `$include` 按位置展开、同层浅覆盖、`.recall/shared/` 建议布局与安全边界（已完成零 token 回归与真实 token 严格验收）。
 - [未来与延后设计](../future/README.md)：分类、条件分支、提前停止等仍按阶段集中管理；未转正内容不属于现行行为。
 
 行为或协议变化应原地更新对应规格，并同步 [文档总索引](../../README.md)、[规格总索引](../README.md)、教程和可运行考卷。真实 token 验收要求见 [测试规范](../testing.md)。

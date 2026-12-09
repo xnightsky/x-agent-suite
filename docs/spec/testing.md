@@ -102,6 +102,8 @@ AI 断言完整场景以 [`docs/spec/recall/recall-judge-dsl.md`](./recall/recal
 
 组合计分的默认配置回归为 `pnpm exec tsx --test scripts/tests/recall-composition-config.test.ts`，公开考卷位于 `integrations/itrepos/recall-scoring/composition/`；精确真实验收入口为 `pnpm ittest:token:recall-composition-scoring`。repeat=2 的合成预期路径最多 4 次主 send + 32 次 Judge、零重试，执行前须单独批准该 36 次逻辑调用预算及费用；当前真实验收待完成。
 
+`$include` 模块化考卷的默认零 token 回归为 `packages/recall/tests/recall-include.test.ts`、`packages/recall/tests/recall-include-errors.test.ts`、`packages/recall/tests/recall-include-provenance.test.ts` 与 `scripts/tests/recall-include-config.test.ts`，公开合成考卷位于 `integrations/itrepos/recall-include/`；精确真实验收入口为 `pnpm ittest:token:recall-include`（2026-12-09 已在授权下完成 `repeat=2` 真实 token 严格验收，实测台账见 [recall-include 示例 README](../../integrations/itrepos/recall-include/README.md)；后续再跑仍须单次授权）。
+
 真实 token 接线验证只证明已覆盖的目标、模式和路径工作，不自动证明 Judge 语义准确率或模型稳定性；质量校准与重复采样须另列目标、验收指标和成本。仅文档、注释、不改变行为的修改及仅设计阶段不强制真实调用；设计交付须列清后续实现所需的 token 验收与场景产物。
 
 ## token 级安全门

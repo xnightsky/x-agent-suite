@@ -263,11 +263,11 @@ cases:
       - send: 改用文件资源
 ```
 
-- 顶层字段为 `version/id/context/plans/cases/vars`；plan 与 case 也可声明 `vars`，按 case > 选中 plan > 文档浅合并。case 可另含 `context` 与 `expect`，与 `id/turns/timeoutMs/metadata/vars` 并列。线性 turn 不需要额外标识字段，逐轮评价与位置归因见 [Recall 轮次级断言](./recall-turn-assertion.md)。变量仅用于显式 opt-in 的判据字段，详见 [Recall 变量机制](./recall-variables.md)。内置 Judge 与逐项计分目标契约见 [Recall 内置 Judge 与断言计分 DSL](./recall-judge-dsl.md)。
-- `plans.<name>.resources` 只是**当前 Recall YAML 文档内部**的资源别名注册表；禁止覆盖内置 `none`，不支持 extends、继承、深合并或跨 YAML 引用。plan 映射使用无原型记录且只按 own property 查找，原型链名称不得被误认为已注册 plan。
-- YAML parser 错误只输出固定类别（普通解析失败或重复 key）与 file/line/column，不回显 parser 的源行、插入符或原始错误 message。显式 null 不得被 `??` 当作字段缺省；缺省只适用于字段省略。
+- 展开后的顶层字段为 `version/id/context/plans/cases/vars`（编译期可在顶层及嵌套对象/数组/值位置使用 `$include` 展开）；plan 与 case 也可声明 `vars`，按 case > 选中 plan > 文档浅合并。case 可另含 `context` 与 `expect`，与 `id/turns/timeoutMs/metadata/vars` 并列。线性 turn 不需要额外标识字段，逐轮评价与位置归因见 [Recall 轮次级断言](./recall-turn-assertion.md)。变量仅用于显式 opt-in 的判据字段，详见 [Recall 变量机制](./recall-variables.md)。内置 Judge 与逐项计分目标契约见 [Recall 内置 Judge 与断言计分 DSL](./recall-judge-dsl.md)。
+- `plans.<name>.resources` 展开后仍为当前 Recall 考卷的资源别名注册表；禁止覆盖内置 `none`，不提供隐式深合并继承。跨文件拆分、共享 `plans`/`vars`/`expect` 与外置长文本/JSON 数据统一经编译期 `$include` 值级操作符完成，详见 [Recall 考卷模块化：$include 值级操作符](./recall-modularization.md)。plan 映射使用无原型记录且只按 own property 查找，原型链名称不得被误认为已注册 plan。
+- YAML parser 错误（含 `$include` 子文件）只输出固定类别（普通解析失败、重复 key 或不支持的自定义 Tag）与精确的 file/line/column，不回显 parser 的源行、插入符或文件内容。显式 null 不得被 `??` 当作字段缺省；缺省只适用于字段省略。
 - 全局 `context.plan` 是所有 case 的默认；case 未声明 context 时继承，声明时整块覆盖。`context.plan: none` 清空全局资源；case 也可改用 `context.files`。
-- 同一 context 的 `files` 与 `plan` 互斥。未注册 plan 或跨文件引用在 Driver 前失败。
+- 同一 context 的 `files` 与 `plan` 互斥。未注册 plan 或未显式经 `$include` 展开的跨文件 plan 引用在 Driver 前失败。
 - `context.files` 仍编译为 `{ context: { files: [{ path, content }] } }`；`context.plan` 编译为 `{ plan: <name>, resources: [...] }`。两者都是 `ScenarioSpec.provision`，Runner 不再合并其他资源层。
 
 ### resources 字段与路径
@@ -353,7 +353,7 @@ Recall 捕获每个主 Driver 暴露的可选 `redactor`，按创建顺序去重
 - 用法、registry、Plan、YAML、资源、target 和候选定义错误：退出码 2。
 - Driver、超时、报告写入等基础设施错误：退出码 1。
 - 行为判据不通过：`hardPass=false`，退出码仍为 0。
-- 默认测试使用临时配置、合成 TargetTags、fake transport 和 MockDriver，零 token；覆盖 ephemeral-client 自定义 Adapter、缺注册拒绝与 provision/Plan 接线。`pnpm ittest:token:cedar` 显式运行真实场景考卷，不进入默认回归，且脚本本身不预填渠道。
+- 默认测试使用临时配置、合成 TargetTags、fake transport 和 MockDriver，零 token；覆盖 ephemeral-client 自定义 Adapter、缺注册拒绝、provision/Plan 接线与 `$include` 模块化展开。`pnpm ittest:token:cedar` 与 `pnpm ittest:token:recall-include` 等脚本分别显式运行真实场景考卷，不进入默认回归，且脚本本身不预填渠道。
 
 ## 有序择档断言实施补充
 

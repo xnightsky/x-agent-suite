@@ -1,0 +1,4 @@
+marker_present:
+  rubric:
+    $include: ../rubrics/marker-present.md
+  score: { hit: 2, miss: -1 }
