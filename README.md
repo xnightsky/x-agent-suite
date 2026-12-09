@@ -14,15 +14,15 @@
 
 ## 安装
 
-当前稳定版为 [`0.10.0`](https://github.com/xnightsky/x-agent-suite/releases/tag/v0.10.0)，可从 npm 安装核心包：
+当前稳定版为 [`0.16.0`](https://github.com/xnightsky/x-agent-suite/releases/tag/v0.16.0)，可从 npm 安装核心包：
 
 ```bash
-pnpm add @xnightsky/x-agent-suite@0.10.0
+pnpm add -D @xnightsky/x-agent-suite@0.16.0
 ```
 
-需要 PTY 时，从同一 Release 下载 `x-agent-suite-pty-driver-0.10.0.tgz`，与核心包保持相同版本。更多交付方式见[打包与版本管理](./docs/spec/distribution/packaging.md)。
+需要 PTY 时，从同一 Release 下载 `x-agent-suite-pty-driver-0.16.0.tgz`，与核心包保持相同版本。完整安装方式见[安装指南](INSTALLATION.md)与[打包与分发规范](docs/spec/distribution/packaging.md)。
 
-**文档导航**：[使用教程](docs/tutorial/README.md) · [模块组合](docs/tutorial/combinations.md) · [接口契约](docs/spec/README.md) · [测试分层](docs/spec/testing.md) · [发布与安装](./docs/spec/distribution/packaging.md)
+**文档导航**：[安装指南](INSTALLATION.md) · [使用教程](docs/tutorial/README.md) · [模块组合](docs/tutorial/combinations.md) · [接口契约](docs/spec/README.md) · [测试分层](docs/spec/testing.md) · [贡献规范](CONTRIBUTING.md) · [发布指南](PUBLISHING.md) · [变更记录](CHANGELOG.md)
 
 ## 核心纪律
 
@@ -41,11 +41,11 @@ packages/
   llm-fixture/    # fake provider + live backend
   harness/        # HarnessProfile + 一次性/长驻 driver
   observation/    # Observation / 判据调度 / 聚合 / 报告
-  assertions/     # 确定性检查与判据 / AI→Criterion 薄适配
+  assertions/     # 确定性检查、计分与组合求值（allOf/anyOf/firstOf）及 AI→Criterion 适配
   criteria/       # 确定性判据兼容重导出
   matrix/         # 矩阵对照 CLI / API
   runner/         # Registry 运行时 + ScenarioSpec 执行 + eval CLI
-  recall/         # 原生 .recall 发现 + YAML 编译 + 声明式评测 CLI
+  recall/         # 原生 .recall 发现 + $include 模块化编译 + 声明式评测 CLI
   judge/          # 通用 AI Judge：批量 rubric → 具名 boolean verdict
 ```
 
@@ -56,12 +56,13 @@ pnpm install
 pnpm test    # 纯 fake / loopback / 通用子进程，零 token
 pnpm ittest   # 真实宿主 CLI + 假端点，零 token
 pnpm check   # boundary + typecheck + test + ittest；不含 token 级
+pnpm format:check  # Prettier 格式校验
 
-# 从 Git history 自动推导版本，生成本地 tarball 并补稳定 tag
+# 从 Git history 自动推导版本，生成本地 tarball 并补稳定 tag（流程见 PUBLISHING.md）
 pnpm artifacts:pack
 ```
 
-测试按验证对象和代价分层，而不是按是否起子进程分层；会访问真实 provider 的 `*.token.ittest.ts` 可以平铺或按需分组，但默认 runner 始终按后缀排除，只能显式运行。完整规则见[测试分层规范](docs/spec/testing.md)。
+提交规范、脱敏规则与提交前门禁见[贡献规范](CONTRIBUTING.md)；测试按验证对象和代价分层，而不是按是否起子进程分层，会访问真实 provider 的 `*.token.ittest.ts` 默认按后缀排除，只能经显式 `ittest:token:*` 入口在单次授权下运行，完整规则见[测试分层规范](docs/spec/testing.md)。
 
 ## 如何使用
 
@@ -77,11 +78,11 @@ pnpm tutorial:pty:pi  # 真实 Pi + fake provider；默认 skip，零 token
 
 真实 provider 对照文件为 `examples/tutorial/10-live-smoke.token.ittest.ts`，只允许通过精确的 `pnpm ittest:token:tutorial` 显式运行，且测试内部仍要求单次授权值。
 
-运行入口已落地为库级 + CLI 双形态：`@x-agent-suite/runner` 提供 `runScenarioSpec` 与 `x-agent-suite eval <config>`；`@x-agent-suite/recall` 提供显式 carrier/provider/model、独立 registry、effects-only Plan、文件内场景 plans 和 `x-agent-suite recall`，不读取 `x-agent-suite.config.ts`。矩阵对照继续由 `@x-agent-suite/matrix` 自持。
+运行入口已落地为库级 + CLI 双形态：`@x-agent-suite/runner` 提供 `runScenarioSpec` 与 `x-agent-suite eval <config>`；`@x-agent-suite/recall` 提供显式 carrier/provider/model、独立 registry、effects-only Plan、文件内场景 plans、编译期 `$include` 模块化考卷、静态变量、逐轮/组合断言（`allOf`/`anyOf`/`firstOf`）、分值与 repeat/suite 统计、流式 `-v/-vv/-vvv` 输出与 `x-agent-suite recall`，不读取 `x-agent-suite.config.ts`。矩阵对照继续由 `@x-agent-suite/matrix` 自持。
 
-兄弟仓库的本地 tarball、git 源码自构建、远程 GET、npm 核心包安装配置，以及固定版本重打方式，见 [`docs/spec/distribution/packaging.md`](./docs/spec/distribution/packaging.md)。`artifacts/` 是本地交付输出并已加入 `.gitignore`。
+兄弟仓库的本地 tarball、git 源码自构建、远程 GET、npm 核心包安装配置，以及固定版本重打方式，见 [INSTALLATION.md](INSTALLATION.md) 与 [`docs/spec/distribution/packaging.md`](docs/spec/distribution/packaging.md)。`artifacts/` 是本地交付输出并已加入 `.gitignore`。
 
-Release 工作流在同一构建中把主制品 `x-agent-suite-<version>.tgz` 上传 GitHub Release 并发布到 npm，包名为 `@xnightsky/x-agent-suite`，CLI 命令仍为 `x-agent-suite`；不逐个发布内部 workspace。维护者在本仓 Actions Repository secrets 配置 `NPM_TOKEN`，经授权推送稳定 tag 后触发；首次成功发布后才可通过 npm 安装，详见[发布配置与安装](./docs/spec/distribution/packaging.md#交付方式四npm-registry核心聚合包)。
+Release 工作流在同一构建中把主制品 `x-agent-suite-<version>.tgz` 上传 GitHub Release 并附 Sigstore provenance 发布到 npm（`@xnightsky/x-agent-suite`，CLI 命令 `x-agent-suite`，不逐个发布内部 workspace）。完整发布步骤见 [PUBLISHING.md](PUBLISHING.md) 与[打包与分发规范](docs/spec/distribution/packaging.md#交付方式四npm-registry核心聚合包)。
 
 需要任意目录可调用的全局 CLI 时，从本源码仓安装已交付的核心制品（不自动构建、不发布）：
 
@@ -141,7 +142,7 @@ live 组合的凭证按三级阶梯解析，有下级就不用上级：
 
 ## 状态
 
-当前稳定版：[`0.10.0`](https://github.com/xnightsky/x-agent-suite/releases/tag/v0.10.0)。基础模块、GitHub 制品与 npm 主包均已发布；各版本能力以对应发布记录为准，框架继续按路线图演进。
+当前稳定版：[`0.16.0`](https://github.com/xnightsky/x-agent-suite/releases/tag/v0.16.0)（变更明细见 [CHANGELOG.md](CHANGELOG.md)）。基础模块、GitHub 制品与 npm 主包均已发布，框架继续按路线图演进。
 
 > [!CAUTION]
 > **AI CLI 自动化风险：风险自担！！！**
