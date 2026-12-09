@@ -20,7 +20,7 @@
 4. **优先使用 fake 模式** - 默认不消耗真实 token
 5. **阅读上游服务条款** - 确保你的用途合规
 
-详见 [INSTALLATION.md](docs/INSTALLATION.md) 和 [ai-cli-account-session-risk.md](docs/research/ai-cli-account-session-risk.md)。
+详见 [INSTALLATION.md](INSTALLATION.md) 和 [ai-cli-account-session-risk.md](docs/research/ai-cli-account-session-risk.md)。
 
 ---
 

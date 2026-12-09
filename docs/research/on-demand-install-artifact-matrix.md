@@ -86,7 +86,7 @@ pip install x[pty]       ≈ npm i x-agent-suite.tgz x-agent-suite-pty-driver.tg
 packaging/entries/<能力>.ts              # 新切片入口
 scripts/artifacts-package.ts             # createSlicePackageManifest()（pty 工厂泛化）
 scripts/artifacts-build.ts               # bundleSlice() + assertSliceIntegrity()（泛化现有 pty 版）
-docs/INSTALLATION.md                     # 按需安装矩阵表：聚合包与切片二选一
+INSTALLATION.md                          # 按需安装矩阵表：聚合包与切片二选一
 ```
 
 首个切片预期 1~2 天；之后每个切片为复制粘贴级工作量。

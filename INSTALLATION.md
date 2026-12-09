@@ -1,17 +1,10 @@
----
-title: "安装指南"
-type: guide
-status: active
-tags: [guide, INSTALLATION]
----
-
 # 安装指南
 
 > **⚠️ 重要提示**
 >
 > 本框架会启动并驱动第三方 AI CLI（如 Claude Code、OpenAI Codex 等）。使用前请：
 >
-> 1. **阅读风险说明**：详见 [AI CLI 风险评估](../docs/research/ai-cli-account-session-risk.md)
+> 1. **阅读风险说明**：详见 [AI CLI 风险评估](docs/research/ai-cli-account-session-risk.md)
 > 2. **遵守服务条款**：确保你的使用方式符合 OpenAI、Anthropic、Google 等的服务条款
 > 3. **使用测试凭据**：建议使用专用 API key 或测试账号，不要用主账号
 > 4. **监控费用**：live 模式会产生真实 API 调用费用

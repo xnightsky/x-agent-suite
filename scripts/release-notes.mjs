@@ -64,7 +64,7 @@ yarn add -D ${base}/x-agent-suite-${version}.tgz
 pnpm add -D ${base}/x-agent-suite-pty-driver-${version}.tgz
 \`\`\`
 
-详见 [安装指南](https://github.com/xnightsky/x-agent-suite/blob/main/docs/INSTALLATION.md)。
+详见 [安装指南](https://github.com/xnightsky/x-agent-suite/blob/main/INSTALLATION.md)。
 
 ### ⚠️ 重要提示
 
